@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <title>Kamera Suki</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      background: #fdfdfd;
+      font-family: Arial, sans-serif;
+    }
+    video {
+      display: none !important;
+    }
+    canvas {
+      width: 80%;
+      max-width: 700px;
+      border-radius: 12px;
+      box-shadow: 0 0 20px rgba(0,0,0,0.8);
+      display: none; 
+    }
+    #controls {
+      margin-top: 20px;
+      display: none;
+    }
+    button {
+      margin: 5px;
+      padding: 8px 16px;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      background: #ff006e;
+      color: white;
+    }
+    button:hover {
+      background: #d60058;
+    }
+    #overlayStart {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: #ffffffe6;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;  
+      align-items: center;      
+      z-index: 10;
+      font-size: 24px;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="overlayStart">
+    <span style="background:#ff006e; color:white; padding:8px 16px; border-radius:8px;">
+      👅 pernah gk ready? 👅
+    </span><br>
+    <button id="startBtn">pencet ini biar mulai</button>
+  </div>
+
+  <video id="kamera" autoplay playsinline muted></video>
+  <canvas id="canvas"></canvas>
+
+  <div id="controls">
+    <button onclick="setFilter('none')">Normal</button>
+    <button onclick="setFilter('grayscale(100%)')">hitamkan</button>
+    <button onclick="setFilter('sepia(100%)')">kuning</button>
+    <button onclick="setFilter('invert(100%)')">Invers</button>
+    <button onclick="setFilter('blur(5px)')">Blur</button>
+    <button onclick="setFilter('contrast(200%)')">Kontras Tinggi</button>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+
+  <script>
+    const video = document.getElementById("kamera");
+    const overlayStart = document.getElementById("overlayStart");
+    const startBtn = document.getElementById("startBtn");
+    const controls = document.getElementById("controls");
+    const canvas = document.getElementById("canvas");
+    const ctx = canvas.getContext("2d");
+
+    let hands, camera;
+
+    startBtn.addEventListener("click", () => {
+      hands = new Hands({
+        locateFile: (file) => {
+          return `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`;
+        }
+      });
+
+      hands.setOptions({
+        maxNumHands: 1,
+        modelComplexity: 1,
+        minDetectionConfidence: 0.7,
+        minTrackingConfidence: 0.7
+      });
+
+      hands.onResults(results => {
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // gambar video tanpa mirror
+        ctx.drawImage(results.image, 0, 0, canvas.width, canvas.height);
+
+        // gambar kerangka tangan hitam-putih
+        if (results.multiHandLandmarks) {
+          for (const landmarks of results.multiHandLandmarks) {
+            drawConnectors(ctx, landmarks, HAND_CONNECTIONS, {color: '#000000', lineWidth: 2});
+            drawLandmarks(ctx, landmarks, {color: '#FFFFFF', lineWidth: 1});
+          }
+        }
+      });
+
+      camera = new Camera(video, {
+        onFrame: async () => {
+          await hands.send({image: video});
+        },
+        width: 640,
+        height: 480
+      });
+      camera.start();
+
+      overlayStart.style.display = "none";
+      canvas.style.display = "block";
+      controls.style.display = "block";
+    });
+
+    function setFilter(filter) {
+      canvas.style.filter = filter;
+    }
+  </script>
+</body>
+</html>
